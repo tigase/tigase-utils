@@ -26,6 +26,11 @@ import javax.net.ssl.SSLSocketFactory;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.StringReader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.security.KeyPair;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateNotYetValidException;
@@ -35,7 +40,10 @@ import java.security.interfaces.RSAPrivateKey;
 import java.util.Date;
 import java.util.Objects;
 
-import static tigase.cert.CertificateUtil.*;
+import static tigase.cert.CertificateUtil.createKeyPair;
+import static tigase.cert.CertificateUtil.createSelfSignedCertificate;
+import static tigase.cert.CertificateUtil.getDefaultTrustStore;
+import static tigase.cert.CertificateUtil.verifyCertificateForDomain;
 
 /**
  * @author andrzej
@@ -205,7 +213,7 @@ public class CertificateUtilTest
 
 	@Ignore
 	public void testLetsEncryptValidCertificate() throws Exception {
-		Certificate[] certificates = fetchDomainCertificateChain("valid-isrgrootx1.letsencrypt.org", 443);
+		Certificate[] certificates = fetchDomainCertificateChain("valid.x1.test-certs.letsencrypt.org", 443);
 		CertificateEntry entry = new CertificateEntry();
 		entry.setCertChain(certificates);
 		System.out.println(entry.toString(true));
@@ -218,5 +226,14 @@ public class CertificateUtilTest
 			socket.startHandshake();
             return socket.getSession().getPeerCertificates();
 		}
+	}
+
+	private static Certificate[] fetchCertificateChain(String url) throws Exception {
+		var httpClient = HttpClient.newHttpClient();
+		var uri = URI.create(url);
+		var request = HttpRequest.newBuilder().uri(uri).build();
+		var response = httpClient.send(request, HttpResponse.BodyHandlers.ofString()).body();
+		var certificateEntry = CertificateUtil.parseCertificate(new StringReader(response));
+		return certificateEntry.getCertChain();
 	}
 }
